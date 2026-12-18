@@ -6923,18 +6923,156 @@ local function GetCharacterScreenBounds(character, cam, viewport, player)
 	}
 end
 
+-- Folder-model fallback: some games keep player models in Workspace folders
+-- (e.g. Workspace.Characters.<name>) instead of assigning Player.Character.
+-- Primary path stays player.Character; only when it is missing/unusable do
+-- we consult a throttled, depth-bounded Workspace index (depth<=3, <=6000
+-- nodes) mapping player -> model with a Humanoid.
+local ESPFolderCache = { ByName = {}, ByUserId = {}, Time = 0 }
+
+local function ESPModelHumanoid(inst)
+	if inst == nil then
+		return nil
+	end
+	local ok, hum = pcall(function() return inst:FindFirstChildOfClass("Humanoid") end)
+	if ok then
+		return hum
+	end
+	return nil
+end
+
+local function ESPRebuildFolderIndex()
+	local now = tick()
+	if (now - (ESPFolderCache.Time or 0)) < 1 then
+		return
+	end
+	ESPFolderCache.Time = now
+	ESPFolderCache.ByName = {}
+	ESPFolderCache.ByUserId = {}
+	local plist = {}
+	local okP, got = pcall(function() return GetPlayers(Players) end)
+	if okP and type(got) == "table" then
+		plist = got
+	end
+	local wanted = {}
+	for _, p in ipairs(plist) do
+		wanted[p.Name] = p
+		if type(p.DisplayName) == "string" and p.DisplayName ~= "" then
+			wanted[p.DisplayName] = p
+		end
+		wanted[tostring(p.UserId)] = p
+	end
+	local function claim(plr, inst)
+		if plr == nil or inst == nil then
+			return
+		end
+		if ESPFolderCache.ByName[plr.Name] ~= nil then
+			return
+		end
+		if ESPModelHumanoid(inst) == nil then
+			-- Named container (Folder): take its first Humanoid model child.
+			local okC, kids = pcall(function() return inst:GetChildren() end)
+			if okC and type(kids) == "table" then
+				for _, kid in ipairs(kids) do
+					if ESPModelHumanoid(kid) ~= nil then
+						inst = kid
+						break
+					end
+				end
+			end
+			if ESPModelHumanoid(inst) == nil then
+				return
+			end
+		end
+		ESPFolderCache.ByName[plr.Name] = inst
+		ESPFolderCache.ByUserId[plr.UserId] = inst
+	end
+	local function consider(inst)
+		local plr = wanted[inst.Name]
+		if plr == nil and inst:IsA("Model") then
+			local okA, at = pcall(function() return inst:GetAttributes() end)
+			if okA and type(at) == "table" then
+				local uid = at.UserId or at.PlayerId or at.OwnerUserId
+				if type(uid) == "number" then
+					for _, p in ipairs(plist) do
+						if p.UserId == uid then
+							plr = p
+							break
+						end
+					end
+				end
+			end
+		end
+		if plr ~= nil then
+			claim(plr, inst)
+		end
+	end
+	local visited = 0
+	local queue = { workspace }
+	local depths = { 0 }
+	local qi = 1
+	while qi <= #queue and visited < 6000 do
+		local node = queue[qi]
+		local d = depths[qi]
+		qi += 1
+		if d < 3 then
+			local okK, kids = pcall(function() return node:GetChildren() end)
+			if okK and type(kids) == "table" then
+				for _, child in ipairs(kids) do
+					visited += 1
+					if visited >= 6000 then
+						break
+					end
+					consider(child)
+					queue[#queue + 1] = child
+					depths[#depths + 1] = d + 1
+				end
+			end
+		end
+	end
+end
+
+local function ESPFindCharacter(player)
+	local ch = nil
+	local okC, gotCh = pcall(function() return player.Character end)
+	if okC then
+		ch = gotCh
+	end
+	if ch ~= nil and ESPModelHumanoid(ch) ~= nil then
+		return ch
+	end
+	pcall(ESPRebuildFolderIndex)
+	local cached = ESPFolderCache.ByUserId[player.UserId] or ESPFolderCache.ByName[player.Name]
+	if cached ~= nil then
+		local okPar, parent = pcall(function() return cached.Parent end)
+		if okPar and parent ~= nil and ESPModelHumanoid(cached) ~= nil then
+			return cached
+		end
+	end
+	return ch
+end
+
 local function ESPUpdatePlayer(player, cam, mousePos, viewport)
 	local S = Environment.ESP
 	local st = ESPState.Players[player]
 	if st == nil then
 		return
 	end
-	local character = player.Character
+	local character = ESPFindCharacter(player)
 	if character == nil then
 		ESPHidePlayer(player)
 		return
 	end
 	local rootPart = FindFirstChild(character, "HumanoidRootPart")
+	if rootPart == nil then
+		local okPP, pp = pcall(function() return character.PrimaryPart end)
+		if okPP then
+			rootPart = pp
+		end
+	end
+	if rootPart == nil then
+		rootPart = FindFirstChild(character, "Head") or FindFirstChild(character, "Torso")
+	end
 	if rootPart == nil or not rootPart:IsA("BasePart") then
 		ESPHidePlayer(player)
 		return
