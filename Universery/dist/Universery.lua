@@ -4213,8 +4213,13 @@ local LegacyPairTeammates = LPH(function(A, B)
 		local CA, CB
 		pcall(function() CA = D.__index(A, "TeamColor") end)
 		pcall(function() CB = D.__index(B, "TeamColor") end)
-		if CA ~= nil and CB ~= nil then
-			return CA == CB
+		if CA ~= nil and CB ~= nil and CA == CB then
+			-- White is the default TeamColor for teamless players: two Whites
+			-- (both without a Team object) are NOT evidence of a shared team.
+			if TA == nil and TB == nil and tostring(CA) == "White" then
+				return false
+			end
+			return true
 		end
 	end
 	return false
@@ -4234,12 +4239,17 @@ local IsSameTeam = LPH(function(A, B)
 			return true
 		end
 	end
-	-- Same compatible source: compare normalized identifiers.
-	if infoA.Known and infoB.Known and infoA.Source == infoB.Source then
-		if infoA.TeamId == "__enemy__" or infoB.TeamId == "__enemy__" then
+	-- Both known: compare normalized identifiers when the id kinds match.
+	-- Ids are comparable across sources ("S:red" == "S:red"); requiring the
+	-- same Source made mixed-source pairs fall through to UnknownBehavior
+	-- and misclassify. Different kinds (name vs color) keep legacy handling.
+	if infoA.Known and infoB.Known then
+		if infoA.TeamId == "__enemy__" or infoB.TeamId == "__ally__" or infoB.TeamId == "__enemy__" then
 			return infoA.TeamId == "__ally__" and infoB.TeamId == "__ally__"
 		end
-		return infoA.TeamId == infoB.TeamId
+		if infoA.TeamId ~= nil and infoB.TeamId ~= nil and string.sub(tostring(infoA.TeamId), 1, 2) == string.sub(tostring(infoB.TeamId), 1, 2) then
+			return infoA.TeamId == infoB.TeamId
+		end
 	end
 	-- Incomplete knowledge: legacy path only when NO custom source exists at all.
 	if not CustomSourcesExist() then
@@ -4966,7 +4976,7 @@ getgenv().ExunysDeveloperAimbot = {
 		NameESP = false,
 		NameMode = "DisplayName", -- DisplayName | Username
 		NameColor = Color3.fromRGB(255, 255, 255),
-		ShowDistance = true,
+		ShowDistance = false,
 		DistanceFade = true, -- fade box+tracer transparency with distance instead of distance text (max 0.9, never invisible).
 		FadeDistance = 500, -- studs at which fade reaches max (0.9); linear below it.
 		TextSize = 14,
@@ -9604,7 +9614,7 @@ if ESPMain ~= nil then
 		end,
 	}, "ESP_DistanceFade")
 	syncer(function() return El.ESP_DistanceFade:GetState() end, function(v) Write("ESP_DistanceFade", v) end)
-	espT(ESPMain, "ESP_ShowDistance", "Distance", true, "ESP_ShowDistance")
+	espT(ESPMain, "ESP_ShowDistance", "Distance", false, "ESP_ShowDistance")
 	espS(ESPMain, "ESP_ScreenYOffset", "Screen Y Offset", 0, -72, 72, 0, "ESP_ScreenYOffset")
 	espC(ESPMain, "ESP_EnemyColor", "Enemy Color", Color3.fromRGB(255, 255, 255), "ESP_EnemyColor")
 	espC(ESPMain, "ESP_AllyColor", "Ally Color", Color3.fromRGB(25, 255, 25), "ESP_AllyColor")
@@ -9772,7 +9782,7 @@ if ESPRainbow ~= nil then
 				A.ESP.HealthFullColor = Color3.fromRGB(0, 255, 0)
 				A.ESP.NameESP = false
 				A.ESP.NameMode = "DisplayName"
-				A.ESP.ShowDistance = true
+				A.ESP.ShowDistance = false
 				A.ESP.TextSize = 14
 				A.ESP.TextFont = 2
 				A.ESP.ScreenYOffset = 0
@@ -9828,7 +9838,7 @@ if ESPRainbow ~= nil then
 			rC("ESP_HealthFullColor", Color3.fromRGB(0, 255, 0))
 			rT("ESP_Name", false)
 			rD("ESP_NameMode", "DisplayName")
-			rT("ESP_ShowDistance", true)
+			rT("ESP_ShowDistance", false)
 			rT("ESP_DistanceFade", true)
 			rS("ESP_TextSize", 14)
 			rS("ESP_ScreenYOffset", 0)

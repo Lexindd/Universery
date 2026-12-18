@@ -105,7 +105,7 @@ if ESPMain ~= nil then
 		end,
 	}, "ESP_DistanceFade")
 	syncer(function() return El.ESP_DistanceFade:GetState() end, function(v) Write("ESP_DistanceFade", v) end)
-	espT(ESPMain, "ESP_ShowDistance", "Distance", true, "ESP_ShowDistance")
+	espT(ESPMain, "ESP_ShowDistance", "Distance", false, "ESP_ShowDistance")
 	espS(ESPMain, "ESP_ScreenYOffset", "Screen Y Offset", 0, -72, 72, 0, "ESP_ScreenYOffset")
 	espC(ESPMain, "ESP_EnemyColor", "Enemy Color", Color3.fromRGB(255, 255, 255), "ESP_EnemyColor")
 	espC(ESPMain, "ESP_AllyColor", "Ally Color", Color3.fromRGB(25, 255, 25), "ESP_AllyColor")
@@ -273,7 +273,7 @@ if ESPRainbow ~= nil then
 				A.ESP.HealthFullColor = Color3.fromRGB(0, 255, 0)
 				A.ESP.NameESP = false
 				A.ESP.NameMode = "DisplayName"
-				A.ESP.ShowDistance = true
+				A.ESP.ShowDistance = false
 				A.ESP.TextSize = 14
 				A.ESP.TextFont = 2
 				A.ESP.ScreenYOffset = 0
@@ -329,7 +329,7 @@ if ESPRainbow ~= nil then
 			rC("ESP_HealthFullColor", Color3.fromRGB(0, 255, 0))
 			rT("ESP_Name", false)
 			rD("ESP_NameMode", "DisplayName")
-			rT("ESP_ShowDistance", true)
+			rT("ESP_ShowDistance", false)
 			rT("ESP_DistanceFade", true)
 			rS("ESP_TextSize", 14)
 			rS("ESP_ScreenYOffset", 0)

@@ -569,8 +569,13 @@ local LegacyPairTeammates = LPH(function(A, B)
 		local CA, CB
 		pcall(function() CA = D.__index(A, "TeamColor") end)
 		pcall(function() CB = D.__index(B, "TeamColor") end)
-		if CA ~= nil and CB ~= nil then
-			return CA == CB
+		if CA ~= nil and CB ~= nil and CA == CB then
+			-- White is the default TeamColor for teamless players: two Whites
+			-- (both without a Team object) are NOT evidence of a shared team.
+			if TA == nil and TB == nil and tostring(CA) == "White" then
+				return false
+			end
+			return true
 		end
 	end
 	return false
@@ -590,12 +595,17 @@ local IsSameTeam = LPH(function(A, B)
 			return true
 		end
 	end
-	-- Same compatible source: compare normalized identifiers.
-	if infoA.Known and infoB.Known and infoA.Source == infoB.Source then
-		if infoA.TeamId == "__enemy__" or infoB.TeamId == "__enemy__" then
+	-- Both known: compare normalized identifiers when the id kinds match.
+	-- Ids are comparable across sources ("S:red" == "S:red"); requiring the
+	-- same Source made mixed-source pairs fall through to UnknownBehavior
+	-- and misclassify. Different kinds (name vs color) keep legacy handling.
+	if infoA.Known and infoB.Known then
+		if infoA.TeamId == "__enemy__" or infoB.TeamId == "__ally__" or infoB.TeamId == "__enemy__" then
 			return infoA.TeamId == "__ally__" and infoB.TeamId == "__ally__"
 		end
-		return infoA.TeamId == infoB.TeamId
+		if infoA.TeamId ~= nil and infoB.TeamId ~= nil and string.sub(tostring(infoA.TeamId), 1, 2) == string.sub(tostring(infoB.TeamId), 1, 2) then
+			return infoA.TeamId == infoB.TeamId
+		end
 	end
 	-- Incomplete knowledge: legacy path only when NO custom source exists at all.
 	if not CustomSourcesExist() then
