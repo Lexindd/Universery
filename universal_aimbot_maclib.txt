@@ -2754,7 +2754,14 @@ local function ESPUpdatePlayer(player, cam, mousePos, viewport)
 		ESPHidePlayer(player)
 		return
 	end
+	local humanoid = FindFirstChildOfClass(character, "Humanoid")
 	local rootPart = FindFirstChild(character, "HumanoidRootPart")
+	if rootPart == nil and humanoid ~= nil then
+		local okRP, rp = pcall(function() return humanoid.RootPart end)
+		if okRP then
+			rootPart = rp
+		end
+	end
 	if rootPart == nil then
 		local okPP, pp = pcall(function() return character.PrimaryPart end)
 		if okPP then
@@ -2771,7 +2778,6 @@ local function ESPUpdatePlayer(player, cam, mousePos, viewport)
 		ESPHidePlayer(player)
 		return
 	end
-	local humanoid = FindFirstChildOfClass(character, "Humanoid")
 	local okH, hp = false, 0
 	local okMH, maxhp = false, 0
 	if humanoid ~= nil then
