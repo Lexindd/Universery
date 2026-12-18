@@ -274,7 +274,7 @@ getgenv().ExunysDeveloperAimbot = {
 	Tracer = Drawingnew("Line")
 }
 
-local Environment, _warn = getgenv().ExunysDeveloperAimbot, clonefunction(warn); warn = function(...)
+local _warn = clonefunction(warn); Environment = getgenv().ExunysDeveloperAimbot; warn = function(...)
 	return not Environment.DeveloperSettings.DisableWarnings and _warn(...)
 end
 

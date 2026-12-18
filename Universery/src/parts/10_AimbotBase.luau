@@ -146,6 +146,7 @@ local TriggerBusy, TriggerLastClick = false, 0
 --      aim key is pressed (heuristic for UserInputService-driven game code).
 -- HONEST LIMIT: games reading raw input with no CAS binding and no FOV change
 -- cannot be detected; then this system stays silent (no false certainty).
+local Environment
 local ConflictState = { StaticMap = nil, StaticScanned = false, StaticTime = 0, BaseFov = 0, PressTime = 0, Latched = false, Kind = "NONE", Detail = "", Suppressed = false, SuppressedKey = nil }
 
 local InputConflictController = {}
