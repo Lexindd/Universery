@@ -737,6 +737,10 @@ function TR.Init(deps)
 		end
 		D[k] = deps[k]
 	end
+	-- All resolver code below reads properties via D.__index, but the Init
+	-- contract key is "Index". Without this alias D.__index stayed nil and
+	-- every pcall-wrapped read silently failed (team check fully dead).
+	D.__index = deps.Index or deps.__index
 	pcall(function() TeamCS = D.GetService("CollectionService") end)
 	return true
 end
