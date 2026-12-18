@@ -6393,9 +6393,10 @@ if type(ESPInsetY) ~= "number" then
 	ESPInsetY = 0
 end
 
--- Base offset (px): slider 0 lands exactly here. Calibrated so the box hugs
+-- Base offset (px): slider 0 lands exactly here (old base -38 plus the -19
+-- that used to be dialed in on the slider). Calibrated so the box hugs
 -- the character; use the UI slider only for per-executor fine-tuning.
-local ESPBaseYOffset = -38
+local ESPBaseYOffset = -57
 
 -- Single projection point for ALL ESP drawing. Returns screen Vector2 (with
 -- inset + manual offset applied), raw depth, and the onScreen flag.
