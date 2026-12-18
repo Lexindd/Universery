@@ -62,11 +62,15 @@ function SilentAim.OnKey(input, gpe, down)
 		InputConflictController:OnPressAccepted()
 		if S.KeyMode == "Toggle" then
 			SilentAim.KeyToggle = not SilentAim.KeyToggle
+			if not SilentAim.KeyToggle then
+				InputConflictController:ReleaseLatch()
+			end
 		else
 			SilentAim.KeyHeld = true
 		end
 	else
 		SilentAim.KeyHeld = false
+		InputConflictController:ReleaseLatch()
 	end
 end
 

@@ -150,6 +150,8 @@ local ConflictState = { StaticMap = nil, StaticScanned = false, StaticTime = 0, 
 
 local InputConflictController = {}
 InputConflictController.StaticTTL = 5
+InputConflictController.OwnHandlers = {}
+local UISBlocked = {}
 
 local function RefreshStaticBindings()
 	local now = tick()
@@ -195,12 +197,54 @@ function InputConflictController:OnPressAccepted()
 	ConflictState.Latched = false
 	ConflictState.Kind = "NONE"
 	ConflictState.Detail = ""
+	if (Environment.Settings ~= nil and Environment.Settings.IgnoreGameKeyConflicts) or (Environment.SilentAim ~= nil and Environment.SilentAim.GameKeyConflictProtection) then
+		self:EngageUISBlock()
+	end
 end
 
 function InputConflictController:ReleaseLatch()
+	self:ReleaseUISBlock()
 	ConflictState.Latched = false
 	ConflictState.Kind = "NONE"
 	ConflictState.Detail = ""
+end
+
+-- UIS-driven game input (the common scope pattern: a LocalScript listening
+-- to UserInputService.InputBegan) cannot be sunk via CAS. While the aim key
+-- is held, temporarily disable other Lua InputBegan connections so the game
+-- scope/action cannot fire; our own handlers stay enabled. Re-enabled on
+-- release. No-op when getconnections is unavailable.
+function InputConflictController:EngageUISBlock()
+	if #UISBlocked > 0 then
+		return
+	end
+	if type(getconnections) ~= "function" then
+		return
+	end
+	local okU, UIS = pcall(function() return GetService("UserInputService") end)
+	if not okU or UIS == nil then
+		return
+	end
+	local okC, conns = pcall(getconnections, __index(UIS, "InputBegan"))
+	if not okC or type(conns) ~= "table" then
+		return
+	end
+	for _, conn in ipairs(conns) do
+		local okF, fn = pcall(function() return conn.Function end)
+		if okF and type(fn) == "function" and not InputConflictController.OwnHandlers[fn] then
+			local okD = pcall(function() conn:Disable() end)
+			if okD then
+				UISBlocked[#UISBlocked + 1] = conn
+			end
+		end
+	end
+end
+
+function InputConflictController:ReleaseUISBlock()
+	for _, conn in ipairs(UISBlocked) do
+		pcall(function() conn:Enable() end)
+	end
+	UISBlocked = {}
 end
 
 function InputConflictController:ReleaseSuppression()
@@ -231,7 +275,10 @@ function InputConflictController:EnsureSuppressed()
 	if keyStr ~= "" then
 		action = FindStaticConflict(aimKey)
 	end
-	if action ~= nil then
+	-- Bind the sink whenever protection is active (caller gates), even if no
+	-- CAS conflict is currently detected: games bind scope actions late
+	-- (on weapon equip), and a pre-bound high-priority sink blocks them.
+	if keyStr ~= "" then
 		if not ConflictState.Suppressed or ConflictState.SuppressedKey ~= keyStr then
 			self:ReleaseSuppression()
 			local okC, cas = pcall(function() return GetService("ContextActionService") end)
@@ -244,15 +291,15 @@ function InputConflictController:EnsureSuppressed()
 				if okB then
 					ConflictState.Suppressed = true
 					ConflictState.SuppressedKey = keyStr
+					ConflictState.Detail = action or "preemptive"
 				end
 			end
 		end
-	else
-		self:ReleaseSuppression()
 	end
 end
 
 function InputConflictController:EnsureReleased()
+	self:ReleaseUISBlock()
 	if ConflictState.Suppressed then
 		self:ReleaseSuppression()
 	end

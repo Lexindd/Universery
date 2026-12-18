@@ -1298,12 +1298,14 @@ local Load = function()
 			pcall(C.Frame, dt or 0.016)
 		end
 	end))
-	ServiceConnections.SilentKeyDown = Connect(__index(UserInputService, "InputBegan"), LPH_NO_VIRTUALIZE(function(input, gpe)
+	local SilentKeyDownFn = LPH_NO_VIRTUALIZE(function(input, gpe)
 		local C = Environment.SilentAimCtl
 		if C ~= nil then
 			pcall(C.OnKey, input, gpe, true)
 		end
-	end))
+	end)
+	InputConflictController.OwnHandlers[SilentKeyDownFn] = true
+	ServiceConnections.SilentKeyDown = Connect(__index(UserInputService, "InputBegan"), SilentKeyDownFn)
 	ServiceConnections.SilentKeyUp = Connect(__index(UserInputService, "InputEnded"), LPH_NO_VIRTUALIZE(function(input, gpe)
 		local C = Environment.SilentAimCtl
 		if C ~= nil then
@@ -1589,7 +1591,7 @@ local Load = function()
 		end
 	end))
 
-	ServiceConnections.InputBeganConnection = Connect(__index(UserInputService, "InputBegan"), LPH_NO_VIRTUALIZE(function(Input)
+	local AimInputBeganFn = LPH_NO_VIRTUALIZE(function(Input)
 		if Typing then
 			return
 		end
@@ -1610,7 +1612,9 @@ local Load = function()
 				Running = true
 			end
 		end
-	end))
+	end)
+	InputConflictController.OwnHandlers[AimInputBeganFn] = true
+	ServiceConnections.InputBeganConnection = Connect(__index(UserInputService, "InputBegan"), AimInputBeganFn)
 
 	ServiceConnections.InputEndedConnection = Connect(__index(UserInputService, "InputEnded"), LPH_NO_VIRTUALIZE(function(Input)
 		if Typing then
