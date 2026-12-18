@@ -4707,7 +4707,7 @@ local TriggerBusy, TriggerLastClick = false, 0
 -- HONEST LIMIT: games reading raw input with no CAS binding and no FOV change
 -- cannot be detected; then this system stays silent (no false certainty).
 local Environment
-local ConflictState = { StaticMap = nil, StaticScanned = false, StaticTime = 0, BaseFov = 0, PressTime = 0, Latched = false, Kind = "NONE", Detail = "", Suppressed = false, SuppressedKey = nil }
+local ConflictState = { StaticMap = nil, StaticScanned = false, StaticTime = 0, BaseFov = 0, PressTime = 0, Latched = false, Kind = "NONE", Detail = "", Suppressed = false, SuppressedKey = nil, MaskKey = nil }
 
 local InputConflictController = {}
 InputConflictController.StaticTTL = 5
@@ -4775,7 +4775,44 @@ end
 -- is held, temporarily disable other Lua InputBegan connections so the game
 -- scope/action cannot fire; our own handlers stay enabled. Re-enabled on
 -- release. No-op when getconnections is unavailable.
+local NamecallHookInstalled = false
+
+-- Polling mask: games that poll UserInputService:IsMouseButtonPressed()
+-- instead of listening to InputBegan still "see" the aim key. While the aim
+-- key is held we make that query answer false for the aim key only, so the
+-- game never observes the press at all. Installed lazily, pass-through when
+-- not masking.
+local function EnsureNamecallHook()
+	if NamecallHookInstalled then
+		return
+	end
+	if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+		return
+	end
+	local orig = nil
+	local ok, ret = pcall(hookmetamethod, game, "__namecall", function(self, ...)
+		if ConflictState.MaskKey ~= nil and getnamecallmethod() == "IsMouseButtonPressed" then
+			local arg1 = select(1, ...)
+			if arg1 == ConflictState.MaskKey then
+				local okS, isUIS = pcall(function() return self:IsA("UserInputService") end)
+				if okS and isUIS then
+					return false
+				end
+			end
+		end
+		return orig(self, ...)
+	end)
+	if ok and type(ret) == "function" then
+		orig = ret
+		NamecallHookInstalled = true
+	end
+end
+
 function InputConflictController:EngageUISBlock()
+	if Environment ~= nil and Environment.Settings ~= nil then
+		ConflictState.MaskKey = Environment.Settings.TriggerKey
+	end
+	EnsureNamecallHook()
 	if #UISBlocked > 0 then
 		return
 	end
@@ -4802,6 +4839,7 @@ function InputConflictController:EngageUISBlock()
 end
 
 function InputConflictController:ReleaseUISBlock()
+	ConflictState.MaskKey = nil
 	for _, conn in ipairs(UISBlocked) do
 		pcall(function() conn:Enable() end)
 	end
