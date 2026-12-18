@@ -7110,10 +7110,21 @@ local function ESPUpdatePlayer(player, cam, mousePos, viewport)
 	end
 	local humanoid = FindFirstChildOfClass(character, "Humanoid")
 	local okH, hp = false, 0
+	local okMH, maxhp = false, 0
 	if humanoid ~= nil then
 		okH, hp = pcall(function() return humanoid.Health end)
+		okMH, maxhp = pcall(function() return humanoid.MaxHealth end)
 	end
-	if humanoid == nil or not okH or hp <= 0 then
+	-- Custom-rig games often ship a dummy Humanoid with Health/MaxHealth = 0
+	-- (real health lives elsewhere, e.g. a stat value). Only treat the player
+	-- as dead when a real health pool exists and is depleted.
+	local isDead = false
+	if okMH and type(maxhp) == "number" and maxhp > 0 then
+		isDead = hp <= 0
+	elseif not okMH then
+		isDead = hp <= 0
+	end
+	if humanoid == nil or not okH or isDead then
 		ESPHidePlayer(player)
 		return
 	end
