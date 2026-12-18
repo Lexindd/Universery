@@ -121,8 +121,7 @@ getgenv().ExunysDeveloperAimbot = {
 		MaxDistance = 1000,
 		RefreshFPS = 144, -- target refresh; auto-lowers if FPS collapses (min ~20fps).
 		RefreshMode = "Half", -- Fixed | Half | Full: ESP rate follows render FPS (Half = fps/2).
-		UseTeamColors = true, -- true = team colors; false = per-category colors below.
-		ShowTeamColor = false, -- true = ESP uses each player's own team color (overrides UseTeamColors).
+		UseTeamColors = true, -- true = each player's own team color; false = per-category colors below.
 		EnemyColor = Color3.fromRGB(255, 255, 255),
 		AllyColor = Color3.fromRGB(25, 255, 25),
 		BoxESP = false,

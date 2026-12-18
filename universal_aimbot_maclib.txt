@@ -563,8 +563,7 @@ getgenv().ExunysDeveloperAimbot = {
 		MaxDistance = 1000,
 		RefreshFPS = 144, -- target refresh; auto-lowers if FPS collapses (min ~20fps).
 		RefreshMode = "Half", -- Fixed | Half | Full: ESP rate follows render FPS (Half = fps/2).
-		UseTeamColors = true, -- true = team colors; false = per-category colors below.
-		ShowTeamColor = false, -- true = ESP uses each player's own team color (overrides UseTeamColors).
+		UseTeamColors = true, -- true = each player's own team color; false = per-category colors below.
 		EnemyColor = Color3.fromRGB(255, 255, 255),
 		AllyColor = Color3.fromRGB(25, 255, 25),
 		BoxESP = false,
@@ -2177,11 +2176,9 @@ local function ESPCatColor(player, isMate, cat)
 		if cat == "Tracer" and S.RainbowTracers then return ESPState.Rainbow end
 		if cat == "Text" and S.RainbowText then return ESPState.Rainbow end
 	end
-	if S.ShowTeamColor then
+	if S.UseTeamColors then
 		local tc = GetTeamColor(player)
 		if tc ~= nil then return tc end
-	end
-	if S.UseTeamColors then
 		if isMate then return S.AllyColor else return S.EnemyColor end
 	end
 	if cat == "Box" then return S.BoxColor end
@@ -4480,7 +4477,6 @@ local function Write(path, value)
 		elseif path == "ESP_RefreshMode" then A.ESP.RefreshMode = value
 		elseif path == "ESP_FadeDistance" then A.ESP.FadeDistance = value
 		elseif path == "ESP_UseTeamColors" then A.ESP.UseTeamColors = value
-		elseif path == "ESP_ShowTeamColor" then A.ESP.ShowTeamColor = value
 		elseif path == "ESP_EnemyColor" then A.ESP.EnemyColor = value
 		elseif path == "ESP_AllyColor" then A.ESP.AllyColor = value
 		elseif path == "ESP_Box" then A.ESP.BoxESP = value
@@ -5218,7 +5214,6 @@ if ESPMain ~= nil then
 	espT(ESPMain, "ESP_ShowTeam", "Show Team", false, "ESP_ShowTeam")
 	espT(ESPMain, "ESP_Visibility", "Visibility Check", false, "ESP_Visibility")
 	espT(ESPMain, "ESP_UseTeamColors", "Use Team Colors", true, "ESP_UseTeamColors")
-	espT(ESPMain, "ESP_ShowTeamColor", "Show Team Color", false, "ESP_ShowTeamColor")
 	espS(ESPMain, "ESP_MaxDistance", "Max Distance", 1000, 100, 5000, 0, "ESP_MaxDistance")
 	espS(ESPMain, "ESP_RefreshFPS", "Refresh Rate (FPS)", 144, 1, 144, 0, "ESP_RefreshFPS")
 	espD(ESPMain, "ESP_RefreshMode", "Refresh Mode", { "Fixed", "Half FPS", "Full FPS" }, 2, function(v)
@@ -5389,7 +5384,6 @@ if ESPRainbow ~= nil then
 				A.ESP.RefreshMode = "Half"
 				A.ESP.FadeDistance = 500
 				A.ESP.UseTeamColors = true
-				A.ESP.ShowTeamColor = false
 				A.ESP.EnemyColor = Color3.fromRGB(255, 255, 255)
 				A.ESP.AllyColor = Color3.fromRGB(25, 255, 25)
 				A.ESP.BoxESP = false
@@ -5441,7 +5435,6 @@ if ESPRainbow ~= nil then
 			rT("ESP_ShowTeam", false)
 			rT("ESP_Visibility", false)
 			rT("ESP_UseTeamColors", true)
-			rT("ESP_ShowTeamColor", false)
 			rS("ESP_MaxDistance", 1000)
 			rS("ESP_RefreshFPS", 144)
 			rD("ESP_RefreshMode", "Half FPS")

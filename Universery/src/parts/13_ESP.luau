@@ -212,11 +212,9 @@ local function ESPCatColor(player, isMate, cat)
 		if cat == "Tracer" and S.RainbowTracers then return ESPState.Rainbow end
 		if cat == "Text" and S.RainbowText then return ESPState.Rainbow end
 	end
-	if S.ShowTeamColor then
+	if S.UseTeamColors then
 		local tc = GetTeamColor(player)
 		if tc ~= nil then return tc end
-	end
-	if S.UseTeamColors then
 		if isMate then return S.AllyColor else return S.EnemyColor end
 	end
 	if cat == "Box" then return S.BoxColor end
