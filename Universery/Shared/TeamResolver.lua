@@ -618,6 +618,42 @@ local IsSameTeam = LPH(function(A, B)
 	return true
 end)
 
+-- Team color for display (ESP "Show Team Color"). Returns a Color3 or nil
+-- when the player has no meaningful team color. BrickColor is converted.
+local GetTeamColor = LPH(function(Player)
+	local function toColor3(v)
+		if v == nil then
+			return nil
+		end
+		if typeof(v) == "BrickColor" then
+			local ok, c = pcall(function() return v.Color end)
+			if ok then
+				return c
+			end
+			return nil
+		end
+		if typeof(v) == "Color3" then
+			return v
+		end
+		return nil
+	end
+	local info = ResolveTeamInfo(Player)
+	local c = toColor3(info ~= nil and info.TeamColor or nil)
+	if c ~= nil then
+		return c
+	end
+	local team
+	pcall(function() team = D.__index(Player, "Team") end)
+	if team ~= nil then
+		local tc
+		pcall(function() tc = D.__index(team, "TeamColor") end)
+		return toColor3(tc)
+	end
+	local ptc
+	pcall(function() ptc = D.__index(Player, "TeamColor") end)
+	return toColor3(ptc)
+end)
+
 -- Team Check (nil-safe). Thin wrapper now; all logic lives in IsSameTeam.
 local IsTeammate = LPH(function(Player)
 	local Settings = D.Env.Settings
@@ -685,6 +721,7 @@ TR.AnalyzeSources = AnalyzeSources
 TR.ClearTeamCache = ClearTeamCache
 TR.ResolveTeamInfo = ResolveTeamInfo
 TR.IsSameTeam = IsSameTeam
+TR.GetTeamColor = GetTeamColor
 TR.IsTeammate = IsTeammate
 TR.IsNeutral = IsNeutral
 TR.RefreshFriends = RefreshFriends

@@ -152,6 +152,14 @@ Environment.ScanTeamSources = LPH_NO_VIRTUALIZE(function() -- ExunysDeveloperAim
 	return { Attributes = rank.Attr, Values = rank.Value, Tags = rank.Tag, NativeDiverse = rank.NativeDiverse, Recommended = rec }
 end)
 
+Environment.IsSameTeam = LPH_NO_VIRTUALIZE(function(self, A, B) -- ExunysDeveloperAimbot.IsSameTeam(A, B)
+	return Universery.TeamResolver.IsSameTeam(A, B)
+end)
+
+Environment.GetTeamColor = LPH_NO_VIRTUALIZE(function(self, Player) -- ExunysDeveloperAimbot.GetTeamColor(Player)
+	return Universery.TeamResolver.GetTeamColor(Player)
+end)
+
 Environment.GetTargetInfo = LPH_NO_VIRTUALIZE(function() -- ExunysDeveloperAimbot.GetTargetInfo(<void>)
 	local locked = Environment.Locked
 	local info = {

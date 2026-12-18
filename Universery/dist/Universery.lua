@@ -4262,6 +4262,42 @@ local IsSameTeam = LPH(function(A, B)
 	return true
 end)
 
+-- Team color for display (ESP "Show Team Color"). Returns a Color3 or nil
+-- when the player has no meaningful team color. BrickColor is converted.
+local GetTeamColor = LPH(function(Player)
+	local function toColor3(v)
+		if v == nil then
+			return nil
+		end
+		if typeof(v) == "BrickColor" then
+			local ok, c = pcall(function() return v.Color end)
+			if ok then
+				return c
+			end
+			return nil
+		end
+		if typeof(v) == "Color3" then
+			return v
+		end
+		return nil
+	end
+	local info = ResolveTeamInfo(Player)
+	local c = toColor3(info ~= nil and info.TeamColor or nil)
+	if c ~= nil then
+		return c
+	end
+	local team
+	pcall(function() team = D.__index(Player, "Team") end)
+	if team ~= nil then
+		local tc
+		pcall(function() tc = D.__index(team, "TeamColor") end)
+		return toColor3(tc)
+	end
+	local ptc
+	pcall(function() ptc = D.__index(Player, "TeamColor") end)
+	return toColor3(ptc)
+end)
+
 -- Team Check (nil-safe). Thin wrapper now; all logic lives in IsSameTeam.
 local IsTeammate = LPH(function(Player)
 	local Settings = D.Env.Settings
@@ -4329,6 +4365,7 @@ TR.AnalyzeSources = AnalyzeSources
 TR.ClearTeamCache = ClearTeamCache
 TR.ResolveTeamInfo = ResolveTeamInfo
 TR.IsSameTeam = IsSameTeam
+TR.GetTeamColor = GetTeamColor
 TR.IsTeammate = IsTeammate
 TR.IsNeutral = IsNeutral
 TR.RefreshFriends = RefreshFriends
@@ -4952,6 +4989,7 @@ getgenv().ExunysDeveloperAimbot = {
 		RefreshFPS = 144, -- target refresh; auto-lowers if FPS collapses (min ~20fps).
 		RefreshMode = "Half", -- Fixed | Half | Full: ESP rate follows render FPS (Half = fps/2).
 		UseTeamColors = true, -- true = team colors; false = per-category colors below.
+		ShowTeamColor = false, -- true = ESP uses each player's own team color (overrides UseTeamColors).
 		EnemyColor = Color3.fromRGB(255, 255, 255),
 		AllyColor = Color3.fromRGB(25, 255, 25),
 		BoxESP = false,
@@ -5160,6 +5198,7 @@ local AnalyzeSources = function(...) return Universery.TeamResolver.AnalyzeSourc
 local ClearTeamCache = function(...) return Universery.TeamResolver.ClearTeamCache(...) end
 local ResolveTeamInfo = function(...) return Universery.TeamResolver.ResolveTeamInfo(...) end
 local IsSameTeam = function(...) return Universery.TeamResolver.IsSameTeam(...) end
+local GetTeamColor = function(...) return Universery.TeamResolver.GetTeamColor(...) end
 local IsTeammate = function(...) return Universery.TeamResolver.IsTeammate(...) end
 local IsNeutral = function(...) return Universery.TeamResolver.IsNeutral(...) end
 local RefreshFriends = function(...) return Universery.TeamResolver.RefreshFriends(...) end
@@ -6562,6 +6601,10 @@ local function ESPCatColor(player, isMate, cat)
 		if cat == "Box" and S.RainbowBoxes then return ESPState.Rainbow end
 		if cat == "Tracer" and S.RainbowTracers then return ESPState.Rainbow end
 		if cat == "Text" and S.RainbowText then return ESPState.Rainbow end
+	end
+	if S.ShowTeamColor then
+		local tc = GetTeamColor(player)
+		if tc ~= nil then return tc end
 	end
 	if S.UseTeamColors then
 		if isMate then return S.AllyColor else return S.EnemyColor end
@@ -8631,6 +8674,14 @@ Environment.ScanTeamSources = LPH_NO_VIRTUALIZE(function() -- ExunysDeveloperAim
 	return { Attributes = rank.Attr, Values = rank.Value, Tags = rank.Tag, NativeDiverse = rank.NativeDiverse, Recommended = rec }
 end)
 
+Environment.IsSameTeam = LPH_NO_VIRTUALIZE(function(self, A, B) -- ExunysDeveloperAimbot.IsSameTeam(A, B)
+	return Universery.TeamResolver.IsSameTeam(A, B)
+end)
+
+Environment.GetTeamColor = LPH_NO_VIRTUALIZE(function(self, Player) -- ExunysDeveloperAimbot.GetTeamColor(Player)
+	return Universery.TeamResolver.GetTeamColor(Player)
+end)
+
 Environment.GetTargetInfo = LPH_NO_VIRTUALIZE(function() -- ExunysDeveloperAimbot.GetTargetInfo(<void>)
 	local locked = Environment.Locked
 	local info = {
@@ -8854,6 +8905,7 @@ local function Write(path, value)
 		elseif path == "ESP_RefreshMode" then A.ESP.RefreshMode = value
 		elseif path == "ESP_FadeDistance" then A.ESP.FadeDistance = value
 		elseif path == "ESP_UseTeamColors" then A.ESP.UseTeamColors = value
+		elseif path == "ESP_ShowTeamColor" then A.ESP.ShowTeamColor = value
 		elseif path == "ESP_EnemyColor" then A.ESP.EnemyColor = value
 		elseif path == "ESP_AllyColor" then A.ESP.AllyColor = value
 		elseif path == "ESP_Box" then A.ESP.BoxESP = value
@@ -9591,6 +9643,7 @@ if ESPMain ~= nil then
 	espT(ESPMain, "ESP_ShowTeam", "Show Team", false, "ESP_ShowTeam")
 	espT(ESPMain, "ESP_Visibility", "Visibility Check", false, "ESP_Visibility")
 	espT(ESPMain, "ESP_UseTeamColors", "Use Team Colors", true, "ESP_UseTeamColors")
+	espT(ESPMain, "ESP_ShowTeamColor", "Show Team Color", false, "ESP_ShowTeamColor")
 	espS(ESPMain, "ESP_MaxDistance", "Max Distance", 1000, 100, 5000, 0, "ESP_MaxDistance")
 	espS(ESPMain, "ESP_RefreshFPS", "Refresh Rate (FPS)", 144, 1, 144, 0, "ESP_RefreshFPS")
 	espD(ESPMain, "ESP_RefreshMode", "Refresh Mode", { "Fixed", "Half FPS", "Full FPS" }, 2, function(v)
@@ -9761,6 +9814,7 @@ if ESPRainbow ~= nil then
 				A.ESP.RefreshMode = "Half"
 				A.ESP.FadeDistance = 500
 				A.ESP.UseTeamColors = true
+				A.ESP.ShowTeamColor = false
 				A.ESP.EnemyColor = Color3.fromRGB(255, 255, 255)
 				A.ESP.AllyColor = Color3.fromRGB(25, 255, 25)
 				A.ESP.BoxESP = false
@@ -9812,6 +9866,7 @@ if ESPRainbow ~= nil then
 			rT("ESP_ShowTeam", false)
 			rT("ESP_Visibility", false)
 			rT("ESP_UseTeamColors", true)
+			rT("ESP_ShowTeamColor", false)
 			rS("ESP_MaxDistance", 1000)
 			rS("ESP_RefreshFPS", 144)
 			rD("ESP_RefreshMode", "Half FPS")

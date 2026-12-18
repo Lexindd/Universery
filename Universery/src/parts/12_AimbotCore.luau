@@ -42,6 +42,7 @@ local AnalyzeSources = function(...) return Universery.TeamResolver.AnalyzeSourc
 local ClearTeamCache = function(...) return Universery.TeamResolver.ClearTeamCache(...) end
 local ResolveTeamInfo = function(...) return Universery.TeamResolver.ResolveTeamInfo(...) end
 local IsSameTeam = function(...) return Universery.TeamResolver.IsSameTeam(...) end
+local GetTeamColor = function(...) return Universery.TeamResolver.GetTeamColor(...) end
 local IsTeammate = function(...) return Universery.TeamResolver.IsTeammate(...) end
 local IsNeutral = function(...) return Universery.TeamResolver.IsNeutral(...) end
 local RefreshFriends = function(...) return Universery.TeamResolver.RefreshFriends(...) end

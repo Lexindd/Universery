@@ -87,6 +87,7 @@ local function Write(path, value)
 		elseif path == "ESP_RefreshMode" then A.ESP.RefreshMode = value
 		elseif path == "ESP_FadeDistance" then A.ESP.FadeDistance = value
 		elseif path == "ESP_UseTeamColors" then A.ESP.UseTeamColors = value
+		elseif path == "ESP_ShowTeamColor" then A.ESP.ShowTeamColor = value
 		elseif path == "ESP_EnemyColor" then A.ESP.EnemyColor = value
 		elseif path == "ESP_AllyColor" then A.ESP.AllyColor = value
 		elseif path == "ESP_Box" then A.ESP.BoxESP = value
