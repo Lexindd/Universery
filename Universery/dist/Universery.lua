@@ -9119,6 +9119,42 @@ local function syncer(get, apply)
 	end
 end
 
+-- Advanced Mode: elements/sections registered here are hidden unless the
+-- Settings tab Advanced Mode toggle is ON (MacLib SetVisibility per element).
+local AdvancedItems = {}
+
+local function TrackAdvanced(item)
+	AdvancedItems[#AdvancedItems + 1] = item
+end
+
+local function ApplyAdvancedMode(on)
+	for _, item in ipairs(AdvancedItems) do
+		local el = item
+		if type(item) == "string" then
+			el = El[item]
+		end
+		if el ~= nil and el.SetVisibility ~= nil then
+			pcall(function() el:SetVisibility(on) end)
+		end
+	end
+end
+
+local function SnapshotEl()
+	local snap = {}
+	for k in pairs(El) do
+		snap[k] = true
+	end
+	return snap
+end
+
+local function TrackNewSince(snap)
+	for k in pairs(El) do
+		if not snap[k] then
+			TrackAdvanced(k)
+		end
+	end
+end
+
 local function Write(path, value)
 	local A = Aim()
 	if A == nil then
@@ -9477,9 +9513,10 @@ if FilterSec ~= nil then
 	syncer(function() return El.StrictVisibility:GetState() end, function(v) Write("StrictVisibility", v) end)
 end
 
+local _advSnapSmooth = SnapshotEl()
 local SmoothSec = MakeSection("Aimbot", "Left")
 if SmoothSec ~= nil then
-	SmoothSec:Header({ Text = "Smoothing" })
+	TrackAdvanced(SmoothSec:Header({ Text = "Smoothing" }))
 
 	El.AdaptiveSmoothing = SmoothSec:Toggle({
 		Name = "Adaptive Smoothing",
@@ -9507,12 +9544,14 @@ if SmoothSec ~= nil then
 	smoothSlider("SmoothVelocity", "Velocity Influence", 0.3)
 	smoothSlider("SmoothStability", "Stability Influence", 0.4)
 end
+TrackNewSince(_advSnapSmooth)
 
 --// MAIN TAB, RIGHT: Targeting + Prediction + Utility
 
+local _advSnapTarget = SnapshotEl()
 local TargetSec = MakeSection("Aimbot", "Right")
 if TargetSec ~= nil then
-	TargetSec:Header({ Text = "Targeting" })
+	TrackAdvanced(TargetSec:Header({ Text = "Targeting" }))
 
 	El.TargetSelection = TargetSec:Dropdown({
 		Name = "Target Selection",
@@ -9631,10 +9670,12 @@ if TargetSec ~= nil then
 	}, "SwitchThreshold")
 	syncer(function() return El.SwitchThreshold:GetValue() end, function(v) Write("SwitchThreshold", v) end)
 end
+TrackNewSince(_advSnapTarget)
 
+local _advSnapPred = SnapshotEl()
 local PredSec = MakeSection("Aimbot", "Right")
 if PredSec ~= nil then
-	PredSec:Header({ Text = "Prediction" })
+	TrackAdvanced(PredSec:Header({ Text = "Prediction" }))
 
 	local function predToggle(flag, label, def, tip)
 		El[flag] = PredSec:Toggle({
@@ -9669,6 +9710,7 @@ if PredSec ~= nil then
 	predSlider("CalibrationStrength", "Calibration Strength", 1, 0, 2, 2)
 	predSlider("LearningRate", "Learning Rate", 0.05, 0, 0.2, 3)
 end
+TrackNewSince(_advSnapPred)
 
 local UtilSec = MakeSection("Aimbot", "Right")
 if UtilSec ~= nil then
@@ -9948,6 +9990,10 @@ if ESPMain ~= nil then
 	espS(ESPMain, "ESP_ScreenYOffset", "Screen Y Offset", 0, -72, 72, 0, "ESP_ScreenYOffset")
 	espC(ESPMain, "ESP_EnemyColor", "Enemy Color", Color3.fromRGB(255, 255, 255), "ESP_EnemyColor")
 	espC(ESPMain, "ESP_AllyColor", "Ally Color", Color3.fromRGB(25, 255, 25), "ESP_AllyColor")
+	TrackAdvanced("ESP_RefreshFPS")
+	TrackAdvanced("ESP_RefreshMode")
+	TrackAdvanced("ESP_ScreenYOffset")
+	TrackAdvanced("ESP_IncludeAccessories")
 end
 
 local ESPBox = MakeSection("ESP", "Right")
@@ -10519,6 +10565,13 @@ if MenuSec ~= nil then
 			Notify("Menu Key", "Rebound to " .. tostring(bind) .. ". Note: visibility toggle stays on RightShift.")
 		end,
 	}, "MenuKey")
+
+	El.AdvancedMode = MenuSec:Toggle({
+		Name = "Advanced Mode",
+		Default = false,
+		Callback = function(v) ApplyAdvancedMode(v) end,
+	}, "AdvancedMode")
+	ApplyAdvancedMode(false)
 
 	MenuSec:Header({ Text = "Config" })
 	local cfgDone = false

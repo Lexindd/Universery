@@ -22,6 +22,42 @@ local function syncer(get, apply)
 	end
 end
 
+-- Advanced Mode: elements/sections registered here are hidden unless the
+-- Settings tab Advanced Mode toggle is ON (MacLib SetVisibility per element).
+local AdvancedItems = {}
+
+local function TrackAdvanced(item)
+	AdvancedItems[#AdvancedItems + 1] = item
+end
+
+local function ApplyAdvancedMode(on)
+	for _, item in ipairs(AdvancedItems) do
+		local el = item
+		if type(item) == "string" then
+			el = El[item]
+		end
+		if el ~= nil and el.SetVisibility ~= nil then
+			pcall(function() el:SetVisibility(on) end)
+		end
+	end
+end
+
+local function SnapshotEl()
+	local snap = {}
+	for k in pairs(El) do
+		snap[k] = true
+	end
+	return snap
+end
+
+local function TrackNewSince(snap)
+	for k in pairs(El) do
+		if not snap[k] then
+			TrackAdvanced(k)
+		end
+	end
+end
+
 local function Write(path, value)
 	local A = Aim()
 	if A == nil then

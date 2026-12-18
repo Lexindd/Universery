@@ -178,9 +178,10 @@ if FilterSec ~= nil then
 	syncer(function() return El.StrictVisibility:GetState() end, function(v) Write("StrictVisibility", v) end)
 end
 
+local _advSnapSmooth = SnapshotEl()
 local SmoothSec = MakeSection("Aimbot", "Left")
 if SmoothSec ~= nil then
-	SmoothSec:Header({ Text = "Smoothing" })
+	TrackAdvanced(SmoothSec:Header({ Text = "Smoothing" }))
 
 	El.AdaptiveSmoothing = SmoothSec:Toggle({
 		Name = "Adaptive Smoothing",
@@ -208,12 +209,14 @@ if SmoothSec ~= nil then
 	smoothSlider("SmoothVelocity", "Velocity Influence", 0.3)
 	smoothSlider("SmoothStability", "Stability Influence", 0.4)
 end
+TrackNewSince(_advSnapSmooth)
 
 --// MAIN TAB, RIGHT: Targeting + Prediction + Utility
 
+local _advSnapTarget = SnapshotEl()
 local TargetSec = MakeSection("Aimbot", "Right")
 if TargetSec ~= nil then
-	TargetSec:Header({ Text = "Targeting" })
+	TrackAdvanced(TargetSec:Header({ Text = "Targeting" }))
 
 	El.TargetSelection = TargetSec:Dropdown({
 		Name = "Target Selection",
@@ -332,10 +335,12 @@ if TargetSec ~= nil then
 	}, "SwitchThreshold")
 	syncer(function() return El.SwitchThreshold:GetValue() end, function(v) Write("SwitchThreshold", v) end)
 end
+TrackNewSince(_advSnapTarget)
 
+local _advSnapPred = SnapshotEl()
 local PredSec = MakeSection("Aimbot", "Right")
 if PredSec ~= nil then
-	PredSec:Header({ Text = "Prediction" })
+	TrackAdvanced(PredSec:Header({ Text = "Prediction" }))
 
 	local function predToggle(flag, label, def, tip)
 		El[flag] = PredSec:Toggle({
@@ -370,6 +375,7 @@ if PredSec ~= nil then
 	predSlider("CalibrationStrength", "Calibration Strength", 1, 0, 2, 2)
 	predSlider("LearningRate", "Learning Rate", 0.05, 0, 0.2, 3)
 end
+TrackNewSince(_advSnapPred)
 
 local UtilSec = MakeSection("Aimbot", "Right")
 if UtilSec ~= nil then

@@ -109,6 +109,10 @@ if ESPMain ~= nil then
 	espS(ESPMain, "ESP_ScreenYOffset", "Screen Y Offset", 0, -72, 72, 0, "ESP_ScreenYOffset")
 	espC(ESPMain, "ESP_EnemyColor", "Enemy Color", Color3.fromRGB(255, 255, 255), "ESP_EnemyColor")
 	espC(ESPMain, "ESP_AllyColor", "Ally Color", Color3.fromRGB(25, 255, 25), "ESP_AllyColor")
+	TrackAdvanced("ESP_RefreshFPS")
+	TrackAdvanced("ESP_RefreshMode")
+	TrackAdvanced("ESP_ScreenYOffset")
+	TrackAdvanced("ESP_IncludeAccessories")
 end
 
 local ESPBox = MakeSection("ESP", "Right")

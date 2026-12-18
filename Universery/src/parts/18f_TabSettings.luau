@@ -14,6 +14,13 @@ if MenuSec ~= nil then
 		end,
 	}, "MenuKey")
 
+	El.AdvancedMode = MenuSec:Toggle({
+		Name = "Advanced Mode",
+		Default = false,
+		Callback = function(v) ApplyAdvancedMode(v) end,
+	}, "AdvancedMode")
+	ApplyAdvancedMode(false)
+
 	MenuSec:Header({ Text = "Config" })
 	local cfgDone = false
 	if Tabs.Settings ~= nil then
