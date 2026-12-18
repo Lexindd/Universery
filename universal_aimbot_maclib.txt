@@ -2029,6 +2029,13 @@ local function ESPProject(cam, worldPos)
 	if not okV or sp == nil then
 		return nil, nil, false
 	end
+	-- Near-plane guard: a point just in front of the camera (depth < 1 stud)
+	-- projects to astronomical screen coords and explodes ESP bounds to
+	-- full-screen. Treat it as not visible for this frame (all callers
+	-- already hide on nil/false).
+	if sp.Z < 1 then
+		return nil, sp.Z, false
+	end
 	local extra = Environment.ESP.ScreenYOffset
 	if type(extra) ~= "number" then
 		extra = 0
