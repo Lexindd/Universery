@@ -6941,6 +6941,44 @@ local function ESPModelHumanoid(inst)
 	return nil
 end
 
+-- Template models (e.g. Playermodels/<UserId> parked at the origin, all
+-- parts at 0,0,0) must not be claimed: ESP would draw every player as one
+-- point at the world origin. Assembled characters have their Head offset
+-- from the root (or are simply away from the origin).
+local function ESPModelAssembled(inst)
+	local head = nil
+	local okH, gotH = pcall(function() return inst:FindFirstChild("Head") end)
+	if okH then
+		head = gotH
+	end
+	local root = nil
+	local okP, gotP = pcall(function() return inst.PrimaryPart end)
+	if okP then
+		root = gotP
+	end
+	if root == nil then
+		local okR, gotR = pcall(function() return inst:FindFirstChild("RootPart") end)
+		if okR then
+			root = gotR
+		end
+	end
+	if head == nil or root == nil then
+		return true
+	end
+	local okHP, hp = pcall(function() return head.Position end)
+	local okRP, rp = pcall(function() return root.Position end)
+	if not okHP or not okRP then
+		return true
+	end
+	if (hp - rp).Magnitude > 0.5 then
+		return true
+	end
+	if hp.Magnitude > 1 or rp.Magnitude > 1 then
+		return true
+	end
+	return false
+end
+
 local function ESPRebuildFolderIndex()
 	local now = tick()
 	if (now - (ESPFolderCache.Time or 0)) < 1 then
@@ -6979,6 +7017,9 @@ local function ESPRebuildFolderIndex()
 				return
 			end
 		end
+		if not ESPModelAssembled(inst) then
+			return
+		end
 		ESPFolderCache.ByName[plr.Name] = inst
 		ESPFolderCache.ByUserId[plr.UserId] = inst
 	end
@@ -6986,18 +7027,8 @@ local function ESPRebuildFolderIndex()
 	-- would starve a node budget before player folders are reached).
 	-- Pass 1: direct name lookup in Workspace and in each Workspace container
 	-- (covers Workspace.<Name>, Workspace.<Folder>/<Name|UserId|DisplayName>).
-	-- Pass 2: inside player-ish containers only, one more level down plus a
-	-- UserId-attribute match on Humanoid models.
-	local hints = { "player", "character", "model", "avatar", "pawn", "entit", "rig", "body", "spawn", "live", "actor" }
-	local function hintedName(nm)
-		local low = string.lower(tostring(nm))
-		for _, h in ipairs(hints) do
-			if string.find(low, h, 1, true) ~= nil then
-				return true
-			end
-		end
-		return false
-	end
+	-- Pass 2: one more level down in every Workspace container (Folder/Model
+	-- children only) plus a UserId-attribute match on Humanoid models.
 	local function tryNames(container, plr, names)
 		for _, n in ipairs(names) do
 			if type(n) == "string" and n ~= "" then
@@ -7032,13 +7063,13 @@ local function ESPRebuildFolderIndex()
 				if ESPFolderCache.ByName[plr.Name] ~= nil then
 					break
 				end
-				if hintedName(cont.Name) then
-					local okG, gkids = pcall(function() return cont:GetChildren() end)
-					if okG and type(gkids) == "table" then
-						for _, sub in ipairs(gkids) do
-							if ESPFolderCache.ByName[plr.Name] ~= nil then
-								break
-							end
+				local okG, gkids = pcall(function() return cont:GetChildren() end)
+				if okG and type(gkids) == "table" then
+					for _, sub in ipairs(gkids) do
+						if ESPFolderCache.ByName[plr.Name] ~= nil then
+							break
+						end
+						if sub:IsA("Folder") or sub:IsA("Model") then
 							tryNames(sub, plr, names)
 							if ESPFolderCache.ByName[plr.Name] == nil and sub:IsA("Model") and ESPModelHumanoid(sub) ~= nil then
 								local okA, at = pcall(function() return sub:GetAttributes() end)
