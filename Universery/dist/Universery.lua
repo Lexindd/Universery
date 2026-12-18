@@ -6962,6 +6962,7 @@ local function ESPRebuildFolderIndex()
 		end
 		wanted[tostring(p.UserId)] = p
 	end
+	local claimedCount = 0
 	local function claim(plr, inst)
 		if plr == nil or inst == nil then
 			return
@@ -6986,10 +6987,11 @@ local function ESPRebuildFolderIndex()
 		end
 		ESPFolderCache.ByName[plr.Name] = inst
 		ESPFolderCache.ByUserId[plr.UserId] = inst
+		claimedCount += 1
 	end
 	local function consider(inst)
 		local plr = wanted[inst.Name]
-		if plr == nil and inst:IsA("Model") then
+		if plr == nil and inst:IsA("Model") and ESPModelHumanoid(inst) ~= nil then
 			local okA, at = pcall(function() return inst:GetAttributes() end)
 			if okA and type(at) == "table" then
 				local uid = at.UserId or at.PlayerId or at.OwnerUserId
@@ -7011,7 +7013,7 @@ local function ESPRebuildFolderIndex()
 	local queue = { workspace }
 	local depths = { 0 }
 	local qi = 1
-	while qi <= #queue and visited < 6000 do
+	while qi <= #queue and visited < 6000 and claimedCount < #plist do
 		local node = queue[qi]
 		local d = depths[qi]
 		qi += 1
