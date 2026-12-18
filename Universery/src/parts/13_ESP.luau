@@ -561,15 +561,9 @@ local function ESPRebuildFolderIndex()
 	if okP and type(got) == "table" then
 		plist = got
 	end
-	local wanted = {}
-	for _, p in ipairs(plist) do
-		wanted[p.Name] = p
-		if type(p.DisplayName) == "string" and p.DisplayName ~= "" then
-			wanted[p.DisplayName] = p
-		end
-		wanted[tostring(p.UserId)] = p
+	if #plist < 1 then
+		return
 	end
-	local claimedCount = 0
 	local function claim(plr, inst)
 		if plr == nil or inst == nil then
 			return
@@ -594,47 +588,76 @@ local function ESPRebuildFolderIndex()
 		end
 		ESPFolderCache.ByName[plr.Name] = inst
 		ESPFolderCache.ByUserId[plr.UserId] = inst
-		claimedCount += 1
 	end
-	local function consider(inst)
-		local plr = wanted[inst.Name]
-		if plr == nil and inst:IsA("Model") and ESPModelHumanoid(inst) ~= nil then
-			local okA, at = pcall(function() return inst:GetAttributes() end)
-			if okA and type(at) == "table" then
-				local uid = at.UserId or at.PlayerId or at.OwnerUserId
-				if type(uid) == "number" then
-					for _, p in ipairs(plist) do
-						if p.UserId == uid then
-							plr = p
-							break
-						end
+	-- Targeted lookup (no blind BFS: a large unrelated Folder such as a Map
+	-- would starve a node budget before player folders are reached).
+	-- Pass 1: direct name lookup in Workspace and in each Workspace container
+	-- (covers Workspace.<Name>, Workspace.<Folder>/<Name|UserId|DisplayName>).
+	-- Pass 2: inside player-ish containers only, one more level down plus a
+	-- UserId-attribute match on Humanoid models.
+	local hints = { "player", "character", "model", "avatar", "pawn", "entit", "rig", "body", "spawn", "live", "actor" }
+	local function hintedName(nm)
+		local low = string.lower(tostring(nm))
+		for _, h in ipairs(hints) do
+			if string.find(low, h, 1, true) ~= nil then
+				return true
+			end
+		end
+		return false
+	end
+	local function tryNames(container, plr, names)
+		for _, n in ipairs(names) do
+			if type(n) == "string" and n ~= "" then
+				local okF, c = pcall(function() return container:FindFirstChild(n) end)
+				if okF and c ~= nil then
+					claim(plr, c)
+					if ESPFolderCache.ByName[plr.Name] ~= nil then
+						return
 					end
 				end
 			end
 		end
-		if plr ~= nil then
-			claim(plr, inst)
-		end
 	end
-	local visited = 0
-	local queue = { workspace }
-	local depths = { 0 }
-	local qi = 1
-	while qi <= #queue and visited < 6000 and claimedCount < #plist do
-		local node = queue[qi]
-		local d = depths[qi]
-		qi += 1
-		if d < 3 then
-			local okK, kids = pcall(function() return node:GetChildren() end)
-			if okK and type(kids) == "table" then
-				for _, child in ipairs(kids) do
-					visited += 1
-					if visited >= 6000 then
-						break
+	local wsKids = {}
+	local okW, gotW = pcall(function() return workspace:GetChildren() end)
+	if okW and type(gotW) == "table" then
+		wsKids = gotW
+	end
+	for _, plr in ipairs(plist) do
+		local names = { plr.Name, plr.DisplayName, tostring(plr.UserId) }
+		tryNames(workspace, plr, names)
+		if ESPFolderCache.ByName[plr.Name] == nil then
+			for _, cont in ipairs(wsKids) do
+				if ESPFolderCache.ByName[plr.Name] ~= nil then
+					break
+				end
+				tryNames(cont, plr, names)
+			end
+		end
+		if ESPFolderCache.ByName[plr.Name] == nil then
+			for _, cont in ipairs(wsKids) do
+				if ESPFolderCache.ByName[plr.Name] ~= nil then
+					break
+				end
+				if hintedName(cont.Name) then
+					local okG, gkids = pcall(function() return cont:GetChildren() end)
+					if okG and type(gkids) == "table" then
+						for _, sub in ipairs(gkids) do
+							if ESPFolderCache.ByName[plr.Name] ~= nil then
+								break
+							end
+							tryNames(sub, plr, names)
+							if ESPFolderCache.ByName[plr.Name] == nil and sub:IsA("Model") and ESPModelHumanoid(sub) ~= nil then
+								local okA, at = pcall(function() return sub:GetAttributes() end)
+								if okA and type(at) == "table" then
+									local uid = at.UserId or at.PlayerId or at.OwnerUserId
+									if uid == plr.UserId then
+										claim(plr, sub)
+									end
+								end
+							end
+						end
 					end
-					consider(child)
-					queue[#queue + 1] = child
-					depths[#depths + 1] = d + 1
 				end
 			end
 		end
@@ -648,7 +671,10 @@ local function ESPFindCharacter(player)
 		ch = gotCh
 	end
 	if ch ~= nil and ESPModelHumanoid(ch) ~= nil then
-		return ch
+		local okPar, par = pcall(function() return ch.Parent end)
+		if okPar and par ~= nil then
+			return ch
+		end
 	end
 	pcall(ESPRebuildFolderIndex)
 	local cached = ESPFolderCache.ByUserId[player.UserId] or ESPFolderCache.ByName[player.Name]
@@ -678,6 +704,9 @@ local function ESPUpdatePlayer(player, cam, mousePos, viewport)
 		if okPP then
 			rootPart = pp
 		end
+	end
+	if rootPart == nil then
+		rootPart = FindFirstChild(character, "RootPart")
 	end
 	if rootPart == nil then
 		rootPart = FindFirstChild(character, "Head") or FindFirstChild(character, "Torso")
