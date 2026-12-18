@@ -693,6 +693,67 @@ local function ESPRebuildFolderIndex()
 			end
 		end
 	end
+	-- Pass 3 (still-unclaimed only): container-only BFS to depth 5 for spawned
+	-- clones parked deeper (e.g. Map.Round.Players.<uid>). Only Folder/Model
+	-- nodes are enqueued, so part-heavy folders cannot starve the budget.
+	local anyMissing = false
+	for _, plr in ipairs(plist) do
+		if ESPFolderCache.ByName[plr.Name] == nil then
+			anyMissing = true
+			break
+		end
+	end
+	if anyMissing then
+		local wanted = {}
+		for _, p in ipairs(plist) do
+			wanted[p.Name] = p
+			if type(p.DisplayName) == "string" and p.DisplayName ~= "" then
+				wanted[p.DisplayName] = p
+			end
+			wanted[tostring(p.UserId)] = p
+		end
+		local queue = { workspace }
+		local depths = { 0 }
+		local qi = 1
+		local expanded = 0
+		while qi <= #queue and expanded < 4000 do
+			local node = queue[qi]
+			local d = depths[qi]
+			qi += 1
+			if d < 5 then
+				local okK, kids = pcall(function() return node:GetChildren() end)
+				if okK and type(kids) == "table" then
+					for _, child in ipairs(kids) do
+						if child:IsA("Folder") or child:IsA("Model") then
+							expanded += 1
+							if expanded >= 4000 then
+								break
+							end
+							local cplr = wanted[child.Name]
+							if cplr ~= nil then
+								claim(cplr, child)
+							elseif child:IsA("Model") and ESPModelHumanoid(child) ~= nil then
+								local okA, at = pcall(function() return child:GetAttributes() end)
+								if okA and type(at) == "table" then
+									local uid = at.UserId or at.PlayerId or at.OwnerUserId
+									if type(uid) == "number" then
+										for _, p in ipairs(plist) do
+											if p.UserId == uid then
+												claim(p, child)
+												break
+											end
+										end
+									end
+								end
+							end
+							queue[#queue + 1] = child
+							depths[#depths + 1] = d + 1
+						end
+					end
+				end
+			end
+		end
+	end
 end
 
 local function ESPFindCharacter(player)
